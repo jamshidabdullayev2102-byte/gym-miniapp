@@ -211,6 +211,13 @@ nav.tabs button.on .ic{filter:none;opacity:1}
     <div id="reportBody"></div>
   </section>
 
+  <!-- XARAJATLAR -->
+  <section class="screen" id="s-expenses">
+    <div class="chips" id="expPeriods"></div>
+    <div id="expBody"></div>
+    <button class="go" id="addExpense" style="margin-top:14px">Xarajat qo'shish</button>
+  </section>
+
   <!-- OBUNACHILAR -->
   <section class="screen" id="s-members">
     <input class="inp" id="mSearch" placeholder="Ism, karta yoki telefon" autocomplete="off">
@@ -231,8 +238,9 @@ nav.tabs button.on .ic{filter:none;opacity:1}
 <nav class="tabs hidden" id="tabs">
   <button data-tab="kassa" class="on"><span class="ic">🧾</span>Kassa</button>
   <button data-tab="report"><span class="ic">📊</span>Hisobot</button>
-  <button data-tab="members"><span class="ic">👥</span>Obunachilar</button>
-  <button data-tab="settings"><span class="ic">⚙️</span>Sozlamalar</button>
+  <button data-tab="expenses"><span class="ic">💸</span>Xarajat</button>
+  <button data-tab="members"><span class="ic">👥</span>Obunachi</button>
+  <button data-tab="settings"><span class="ic">⚙️</span>Sozlama</button>
 </nav>
 
 <div class="veil" id="veil"></div>
@@ -670,24 +678,95 @@ async function loadReport() {
       : `<div class="empty">Bu davrda xarajat yozilmagan.</div>`}
     <button class="go plain" id="addExp">Xarajat qo'shish</button>
     <p style="color:var(--hint);font-size:13px;text-align:center;margin:14px 0 0">Faol obunachilar: ${d.active_subs}${r.cancelled ? `. Bekor qilingan yozuvlar: ${r.cancelled}` : ""}</p>`;
-  $("#addExp").onclick = expenseSheet;
+  $("#addExp").onclick = () => expenseSheet();
 }
-function expenseSheet() {
-  let cat = ME.expense_categories[0];
+const fmtInput = el => { el.oninput = e => { const d = e.target.value.replace(/\D/g, ""); e.target.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, " ") : ""; }; };
+const spaced = n => n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") : "";
+
+function expenseSheet(preset) {
+  const cats = ME.expense_categories;
+  let cat = (typeof preset === "string" && cats.some(c => c.name === preset)) ? preset : cats[0].name;
+  const std = name => (cats.find(c => c.name === name) || {}).amount || 0;
   openSheet(`<h3>Xarajat qo'shish</h3>
-    <div class="field"><label>Turi</label><select class="inp" id="cat">${ME.expense_categories.map(c => `<option>${esc(c)}</option>`).join("")}</select></div>
+    <div class="field"><label>Turi</label><select class="inp" id="cat">${cats.map(c => `<option${c.name === cat ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
     <div class="field"><label>Summa</label><input class="inp num" id="amt" inputmode="numeric" autocomplete="off"></div>
     ${payField()}
-    <div class="field"><label>Izoh (ixtiyoriy)</label><input class="inp" id="note" autocomplete="off"></div>
+    <div class="field"><label id="noteLbl">Izoh (ixtiyoriy)</label><input class="inp" id="note" autocomplete="off"></div>
     <button class="go" id="save">Xarajatni saqlash</button>`);
-  bindPay();
-  $("#cat").onchange = e => cat = e.target.value;
-  $("#amt").oninput = e => { const d = e.target.value.replace(/\D/g, ""); e.target.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, " ") : ""; };
+  bindPay(); fmtInput($("#amt"));
+  const sync = () => {
+    $("#amt").value = spaced(std(cat));
+    $("#noteLbl").textContent = cat === "Boshqa" ? "Xarajat nomi (masalan: lampochka)" : "Izoh (ixtiyoriy)";
+  };
+  $("#cat").onchange = e => { cat = e.target.value; sync(); };
+  sync();
   $("#save").onclick = e => busy(e.target, async () => {
     const amount = $("#amt").value.replace(/\D/g, "");
     if (!amount) throw new Error("Summani yozing");
     const r = await call("expense", {category: cat, amount: +amount, pay: PAY, note: $("#note").value});
-    closeSheet(); toast("✅ " + r.message); loadReport();
+    closeSheet(); toast("✅ " + r.message); haptic("success");
+    if ($("#s-expenses").classList.contains("on")) loadExpenses(); else loadReport();
+  });
+}
+
+/* ---------- XARAJATLAR (ega) ---------- */
+const EXP_PERIODS = [["month","Shu oy"],["lastmonth","O'tgan oy"],["week","Shu hafta"],["today","Bugun"]];
+let expPeriod = "month";
+async function loadExpenses() {
+  $("#expPeriods").innerHTML = EXP_PERIODS.map(([k, t]) => `<button class="chip${k === expPeriod ? " on" : ""}" data-p="${k}">${t}</button>`).join("");
+  $("#expBody").innerHTML = `<div class="skel" style="margin-top:8px;height:140px"></div>`;
+  let d;
+  try { d = await call("expenses", {period: expPeriod}); } catch (e) { $("#expBody").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  ME.expense_categories = d.categories;
+  const max = Math.max(1, ...d.by_cat.map(x => x[1]));
+  $("#expBody").innerHTML = `
+    <div class="profit">
+      <div class="lbl">Jami xarajat</div>
+      <div class="val num">${money(d.total)}</div>
+      ${d.by_cat.length ? d.by_cat.map(([k, v]) => `<div class="hbar"><span class="n" style="width:110px">${esc(k)}</span><span class="tr"><i style="width:${v / max * 100}%"></i></span><span class="v num">${short(v)}</span></div>`).join("")
+        : `<span style="color:var(--hint);font-size:14px">Bu davrda xarajat yo'q.</span>`}
+    </div>
+    <h2>Tez qo'shish</h2>
+    <div class="actions">${d.categories.map((c, i) => `<button class="act" data-cat="${i}"><span>${esc(c.name)}</span><em style="font-style:normal;font-size:13px;color:var(--hint)">${c.amount ? short(c.amount) : "summa yozasiz"}</em></button>`).join("")}</div>
+    <button class="go plain" id="editCats">Xarajat turlari va standart summalar</button>
+    <h2>Yozuvlar</h2>
+    ${d.items.length ? `<div class="list">` + d.items.map((x, i) => `<div class="row">
+        <div class="main"><div>${esc(x.category)}${x.note ? ": " + esc(x.note) : ""}</div><div class="sub">${ddmm(x.created_at.slice(0, 10))} ${x.created_at.slice(11, 16)}, ${esc(x.pay_type)}</div></div>
+        <div class="end"><div class="num">${money(x.amount)}</div><button class="ghost bad" data-del="${i}">O'chirish</button></div></div>`).join("") + `</div>`
+      : `<div class="empty">Yozuv yo'q. Yuqoridagi tugmalardan biri bilan qo'shing.</div>`}`;
+  $("#expBody").querySelectorAll("[data-cat]").forEach(b => b.onclick = () => expenseSheet(d.categories[+b.dataset.cat].name));
+  $("#editCats").onclick = () => catsSheet(d.categories);
+  $("#expBody").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const x = d.items[+b.dataset.del];
+    if (!await askConfirm(`${x.category}, ${money(x.amount)} o'chirilsinmi?`)) return;
+    try { await call("cancel", {table: "expenses", id: x.id, reason: "Ega o'chirdi"}); toast("O'chirildi"); loadExpenses(); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+$("#expPeriods").onclick = e => { const b = e.target.closest("[data-p]"); if (b) { expPeriod = b.dataset.p; loadExpenses(); } };
+$("#addExpense").onclick = () => expenseSheet();
+
+function catsSheet(cats) {
+  let list = cats.map(c => ({...c}));
+  const draw = () => {
+    $("#catList").innerHTML = list.map((c, i) => `<div class="row" style="padding:10px 0;gap:8px">
+      <input class="inp" data-n="${i}" value="${esc(c.name)}" ${c.name === "Boshqa" ? "readonly" : ""} style="flex:1.3">
+      <input class="inp num" data-a="${i}" value="${spaced(c.amount)}" inputmode="numeric" placeholder="standart summa" style="flex:1">
+      ${c.name === "Boshqa" ? `<span style="width:28px"></span>` : `<button class="ghost bad" data-x="${i}" aria-label="O'chirish">✕</button>`}</div>`).join("");
+    $("#catList").querySelectorAll("[data-n]").forEach(el => el.oninput = () => list[+el.dataset.n].name = el.value);
+    $("#catList").querySelectorAll("[data-a]").forEach(el => { fmtInput(el); el.addEventListener("input", () => list[+el.dataset.a].amount = +el.value.replace(/\D/g, "") || 0); });
+    $("#catList").querySelectorAll("[data-x]").forEach(b => b.onclick = () => { list.splice(+b.dataset.x, 1); draw(); });
+  };
+  openSheet(`<h3>Xarajat turlari</h3>
+    <p style="color:var(--hint);font-size:14px;margin-top:0">Har oy bir xil bo'ladigan xarajatlar (ijara, maosh) uchun standart summa yozing: qo'shayotganda o'zi qo'yiladi. Summasi har xil bo'lsa, bo'sh qoldiring.</p>
+    <div id="catList"></div>
+    <button class="go soft" id="addCat">Yangi tur qo'shish</button>
+    <button class="go" id="save">Saqlash</button>`);
+  draw();
+  $("#addCat").onclick = () => { list.splice(Math.max(0, list.length - 1), 0, {name: "", amount: 0}); draw(); const ins = $("#catList").querySelectorAll("[data-n]"); ins[Math.max(0, list.length - 2)].focus(); };
+  $("#save").onclick = e => busy(e.target, async () => {
+    const r = await call("expense_cats", {categories: list.filter(c => c.name.trim())});
+    ME.expense_categories = r.categories; closeSheet(); toast("✅ Saqlandi"); loadExpenses();
   });
 }
 
@@ -774,7 +853,7 @@ $("#addAdmin").onclick = () => {
 };
 
 /* ---------- tablar ---------- */
-const LOADERS = {kassa: refresh, report: () => { renderPeriods(); loadReport(); }, members: loadMembers, settings: loadSettings};
+const LOADERS = {kassa: refresh, report: () => { renderPeriods(); loadReport(); }, expenses: loadExpenses, members: loadMembers, settings: loadSettings};
 $("#tabs").onclick = e => {
   const b = e.target.closest("[data-tab]"); if (!b) return;
   document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
