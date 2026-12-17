@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Zal</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg: var(--tg-theme-bg-color, #ffffff);
+  --bg2: var(--tg-theme-secondary-bg-color, #f1f2f4);
+  --text: var(--tg-theme-text-color, #15171a);
+  --hint: var(--tg-theme-hint-color, #7d8590);
+  --link: var(--tg-theme-link-color, #2a7bd5);
+  --btn: var(--tg-theme-button-color, #2a7bd5);
+  --btn-text: var(--tg-theme-button-text-color, #ffffff);
+  --sep: color-mix(in srgb, var(--hint) 22%, transparent);
+  /* zal plitalari ranglari: holatlar uchun */
+  --ok: #2f9e5b;
+  --warn: #e0a100;
+  --bad: #d64541;
+  --card: #f3ead7;        /* qog'oz karta */
+  --card-ink: #3b3226;
+  --display: "Unbounded", system-ui, sans-serif;
+  --r: 14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg2);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body.no-tabs{padding-bottom:24px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+
+/* ---- sarlavha ---- */
+header{padding:18px 18px 8px;background:var(--bg)}
+.who{display:flex;justify-content:space-between;align-items:center;color:var(--hint);font-size:14px}
+.who b{color:var(--text);font-weight:600}
+.today{display:flex;gap:22px;margin-top:10px;align-items:baseline}
+.today .big{font-family:var(--display);font-weight:700;font-size:40px;line-height:1}
+.today small{display:block;color:var(--hint);font-size:13px;margin-top:4px}
+.today .money{font-family:var(--display);font-weight:500;font-size:20px}
+
+main{padding:12px}
+section.screen{display:none}
+section.screen.on{display:block}
+h2{font-family:var(--display);font-weight:500;font-size:17px;margin:22px 6px 10px}
+
+/* ---- kassa amallari ---- */
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.act{border:0;border-radius:var(--r);background:var(--bg);padding:14px 10px;text-align:left;min-height:84px;display:flex;flex-direction:column;justify-content:space-between}
+.act .ic{font-size:24px}
+.act span{font-size:14px;font-weight:600}
+.act.wide{grid-column:span 3;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:72px;padding:16px}
+.act.wide .ic{font-size:30px}
+.act.wide span{font-size:17px}
+.act.wide em{display:block;font-style:normal;font-weight:400;font-size:13px;color:var(--hint)}
+.act.primary{background:var(--btn);color:var(--btn-text)}
+.act.primary em{color:color-mix(in srgb,var(--btn-text) 75%,transparent)}
+.act:active{transform:scale(.98)}
+
+/* ---- ro'yxatlar ---- */
+.list{background:var(--bg);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--sep)}
+.row:first-child{border-top:0}
+.row .t{color:var(--hint);font-size:13px;width:42px;flex:none}
+.row .main{flex:1;min-width:0}
+.row .main div:first-child{overflow-wrap:anywhere}
+.row .sub{color:var(--hint);font-size:13px}
+.row .end{flex:none;text-align:right}
+.empty{padding:22px 16px;color:var(--hint);text-align:center;background:var(--bg);border-radius:var(--r)}
+.ghost{border:0;background:none;color:var(--link);padding:6px 4px;font-size:14px}
+.ghost.bad{color:var(--bad)}
+
+/* ---- holat belgisi ---- */
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--hint)}
+.dot.active{background:var(--ok)}.dot.soon{background:var(--warn)}.dot.expired{background:var(--bad)}
+
+/* ---- qog'oz karta: 12 katak ---- */
+.punch{background:var(--card);color:var(--card-ink);border-radius:10px;padding:14px 14px 12px;position:relative;
+  box-shadow:inset 0 0 0 1px rgba(59,50,38,.18)}
+.punch::before{content:"";position:absolute;inset:6px;border:1px dashed rgba(59,50,38,.28);border-radius:6px;pointer-events:none}
+.punch .ph{display:flex;justify-content:space-between;font-size:13px;opacity:.8}
+.punch .name{font-family:var(--display);font-weight:500;font-size:18px;margin:4px 0 10px}
+.holes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.hole{aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(59,50,38,.45);display:grid;place-items:center;font-size:11px;opacity:.75}
+.hole.used{background:var(--card-ink);border-color:var(--card-ink);color:var(--card);opacity:1}
+.hole.used::after{content:"✓";font-size:13px}
+.hole.used span{display:none}
+.hole.new{animation:punch .5s ease-out}
+@keyframes punch{0%{transform:scale(1.6);background:var(--bad)}100%{transform:scale(1)}}
+.punch .pf{margin-top:10px;font-size:13px;display:flex;justify-content:space-between}
+@media (prefers-reduced-motion:reduce){.hole.new{animation:none}.sheet{transition:none!important}}
+
+/* ---- pastki oyna (sheet) ---- */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.veil.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-radius:18px 18px 0 0;z-index:21;
+  max-height:88vh;overflow:auto;padding:8px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease-out}
+.sheet.on{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--sep);margin:2px auto 10px}
+.sheet h3{font-family:var(--display);font-weight:500;font-size:19px;margin:4px 0 14px}
+.field{margin:12px 0}
+.field label{display:block;font-size:13px;color:var(--hint);margin:0 0 6px 2px}
+.inp{width:100%;border:1px solid var(--sep);background:var(--bg2);border-radius:12px;padding:12px 14px;outline:none}
+.inp:focus{border-color:var(--btn)}
+.seg{display:flex;background:var(--bg2);border-radius:12px;padding:3px}
+.seg button{flex:1;border:0;background:none;padding:10px 6px;border-radius:10px;font-weight:600;font-size:15px}
+.seg button.on{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.step{display:flex;align-items:center;gap:14px}
+.step button{width:44px;height:44px;border-radius:12px;border:0;background:var(--bg2);font-size:22px}
+.step b{font-family:var(--display);font-size:24px;min-width:30px;text-align:center}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 6px}
+.total b{font-family:var(--display);font-weight:700;font-size:26px}
+.go{width:100%;border:0;border-radius:12px;background:var(--btn);color:var(--btn-text);padding:15px;font-weight:600;font-size:16px;margin-top:10px}
+.go:disabled{opacity:.5}
+.go.bad{background:var(--bad)}
+.go.soft{background:var(--bg2);color:var(--text)}
+.go.plain{background:var(--bg);color:var(--link)}
+.note{border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0;background:color-mix(in srgb,var(--warn) 18%,var(--bg))}
+.note.bad{background:color-mix(in srgb,var(--bad) 15%,var(--bg))}
+.note.ok{background:color-mix(in srgb,var(--ok) 15%,var(--bg))}
+
+/* ---- hisobot ---- */
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{border:0;background:var(--bg);border-radius:20px;padding:8px 14px;white-space:nowrap;font-size:14px}
+.chip.on{background:var(--text);color:var(--bg)}
+.profit{background:var(--bg);border-radius:var(--r);padding:16px}
+.profit .lbl{color:var(--hint);font-size:14px}
+.profit .val{font-family:var(--display);font-weight:700;font-size:32px;margin:2px 0 12px}
+.profit .val.neg{color:var(--bad)}
+.split{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;border-top:1px solid var(--sep);padding-top:12px}
+.split div{font-size:13px;color:var(--hint)}
+.split b{display:block;color:var(--text);font-size:15px;font-weight:600}
+.panel{background:var(--bg);border-radius:var(--r);padding:14px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:120px}
+.bars i{flex:1;background:var(--btn);border-radius:3px 3px 0 0;min-height:2px;opacity:.85}
+.bars i.zero{opacity:.15}
+.bars i.today{background:var(--text)}
+.axis{display:flex;justify-content:space-between;color:var(--hint);font-size:12px;margin-top:6px}
+.hbar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.hbar .n{width:64px;color:var(--hint)}
+.hbar .tr{flex:1;height:10px;background:var(--bg2);border-radius:5px;overflow:hidden}
+.hbar .tr i{display:block;height:100%;background:var(--btn);border-radius:5px}
+.hbar .v{width:110px;text-align:right}
+
+/* ---- tablar ---- */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);display:flex;border-top:1px solid var(--sep);
+  padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav.tabs button{flex:1;border:0;background:none;padding:9px 2px 10px;font-size:12px;color:var(--hint)}
+nav.tabs button .ic{display:block;font-size:21px;margin-bottom:1px;filter:grayscale(1);opacity:.7}
+nav.tabs button.on{color:var(--text);font-weight:600}
+nav.tabs button.on .ic{filter:none;opacity:1}
+
+.toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);background:var(--text);color:var(--bg);
+  padding:11px 16px;border-radius:12px;font-size:14px;z-index:40;transition:transform .25s;max-width:92vw}
+.toast.on{transform:translate(-50%,0)}
+.toast.bad{background:var(--bad);color:#fff}
+.fatal{margin:40px 20px;text-align:center;color:var(--hint)}
+.fatal b{display:block;color:var(--text);font-size:18px;margin-bottom:8px}
+.qr{display:grid;place-items:center;background:#fff;border-radius:12px;padding:14px;margin:6px 0 10px}
+.qr svg,.qr img{width:220px;height:220px}
+.link{word-break:break-all;font-size:13px;color:var(--hint);text-align:center;margin:0 0 6px}
+.tgline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 2px 0;font-size:14px;color:var(--hint)}
+.skel{height:84px;border-radius:var(--r);background:var(--bg);opacity:.6}
+</style>
+</head>
+<body>
+<header id="hdr" class="hidden">
+  <div class="who"><span id="whoName"></span><span id="whoRole"></span></div>
+  <div class="today">
+    <div><div class="big num" id="tVisits">0</div><small>bugun tashrif</small></div>
+    <div id="tMoneyBox" class="hidden"><div class="money num" id="tMoney"></div><small>bugungi tushum</small></div>
+  </div>
+</header>
+
+<main>
+  <div id="fatal" class="hidden fatal"></div>
+  <div id="loading"><div class="skel"></div></div>
+
+  <!-- KASSA -->
+  <section class="screen" id="s-kassa">
+    <div class="actions">
+      <button class="act wide primary" data-open="visit"><span class="ic">🎫</span><div><span>Obunachi keldi</span><em>Ism, karta raqami yoki telefon bo'yicha</em></div></button>
+      <button class="act wide" data-open="daily"><span class="ic">➕</span><div><span>Kunlik tashrif</span><em id="dailyPriceHint"></em></div></button>
+      <button class="act" data-open="sub"><span class="ic">🆕</span><span>Obuna sotish</span></button>
+      <button class="act" data-open="water"><span class="ic">💧</span><span>Suv</span></button>
+      <button class="act" data-open="shift"><span class="ic">🔒</span><span>Smenani yopish</span></button>
+    </div>
+    <h2 id="actTitle">Bugungi yozuvlarim</h2>
+    <div id="activity"></div>
+  </section>
+
+  <!-- OBUNACHI (mijozning o'zi) -->
+  <section class="screen" id="s-me">
+    <div id="meCard"></div>
+    <h2>Tashriflarim</h2>
+    <div id="meVisits"></div>
+    <p style="color:var(--hint);font-size:13px;text-align:center;margin:16px 8px 0">Har bir tashrifingiz yozilganda bot sizga xabar yuboradi.</p>
+  </section>
+
+  <!-- HISOBOT -->
+  <section class="screen" id="s-report">
+    <div class="chips" id="periods"></div>
+    <div id="reportBody"></div>
+  </section>
+
+  <!-- OBUNACHILAR -->
+  <section class="screen" id="s-members">
+    <input class="inp" id="mSearch" placeholder="Ism, karta yoki telefon" autocomplete="off">
+    <div class="chips" id="mFilters" style="margin-top:10px"></div>
+    <div id="mList"></div>
+  </section>
+
+  <!-- SOZLAMALAR -->
+  <section class="screen" id="s-settings">
+    <h2>Narxlar</h2>
+    <div class="list" id="prices"></div>
+    <h2>Adminlar</h2>
+    <div class="list" id="admins"></div>
+    <button class="go plain" id="addAdmin" style="margin-top:10px">Admin qo'shish</button>
+  </section>
+</main>
+
+<nav class="tabs hidden" id="tabs">
+  <button data-tab="kassa" class="on"><span class="ic">🧾</span>Kassa</button>
+  <button data-tab="report"><span class="ic">📊</span>Hisobot</button>
+  <button data-tab="members"><span class="ic">👥</span>Obunachilar</button>
+  <button data-tab="settings"><span class="ic">⚙️</span>Sozlamalar</button>
+</nav>
+
+<div class="veil" id="veil"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+/* ---------- API manzili ---------- */
+const DEFAULT_API = "";  // kerak bo'lsa doimiy manzil: "https://xxx.ngrok-free.dev"
+function pickApi() {
+  const p = new URLSearchParams(location.search).get("api") || "";
+  const okRemote = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(ngrok-free\.app|ngrok-free\.dev|ngrok\.app|ngrok\.dev|ngrok\.io)$/i;
+  if (okRemote.test(p)) return p;
+  if (DEFAULT_API) return DEFAULT_API;
+  if (/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(location.origin)) return location.origin;  // sinov
+  return "";
+}
+const API = pickApi();
+
+/* ---------- yordamchilar ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0).replace(".", ",") + " mln" : n >= 1e3 ? Math.round(n / 1e3) + " ming" : String(n);
+const haptic = t => { try { tg && tg.HapticFeedback.notificationOccurred(t); } catch (e) {} };
+const localDate = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const ddmm = iso => iso ? iso.slice(8, 10) + "." + iso.slice(5, 7) : "";
+
+async function call(action, data = {}) {
+  const r = await fetch(API + "/api/" + action, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "ngrok-skip-browser-warning": "1"},
+    body: JSON.stringify({initData: tg ? tg.initData : "", data})
+  });
+  let j;
+  try { j = await r.json(); } catch (e) { throw new Error("Server javob bermadi. Bir ozdan keyin qayta urinib ko'ring."); }
+  if (!j.ok) throw Object.assign(new Error(j.error || "Xato"), {status: r.status});
+  return j;
+}
+
+let toastTimer;
+function toast(text, bad) {
+  const t = $("#toast");
+  t.textContent = text; t.className = "toast on" + (bad ? " bad" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "toast" + (bad ? " bad" : ""), 2600);
+}
+
+/* Tugmani so'rov davomida o'chirib turadi (ikki marta yozilmasin) */
+async function busy(btn, fn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try { return await fn(); }
+  catch (e) { toast(e.message, true); haptic("error"); }
+  finally { btn.disabled = false; }
+}
+
+function askConfirm(text) {
+  return new Promise(res => tg && tg.showConfirm ? tg.showConfirm(text, ok => res(ok)) : res(confirm(text)));
+}
+
+/* ---------- holat ---------- */
+let ME = null;
+let PAY = "Naqd";
+
+/* ---------- pastki oyna ---------- */
+function openSheet(html) {
+  $("#sheetBody").innerHTML = html;
+  $("#veil").classList.add("on"); $("#sheet").classList.add("on");
+  if (tg && tg.BackButton) tg.BackButton.show();
+}
+function closeSheet() {
+  $("#veil").classList.remove("on"); $("#sheet").classList.remove("on");
+  if (tg && tg.BackButton) tg.BackButton.hide();
+}
+$("#veil").onclick = closeSheet;
+if (tg && tg.BackButton) tg.BackButton.onClick(closeSheet);
+
+function payField(id = "pay") {
+  return `<div class="field"><label>To'lov turi</label><div class="seg" id="${id}">` +
+    ME.pay_types.map(p => `<button type="button" class="${p === PAY ? "on" : ""}" data-v="${esc(p)}">${esc(p)}</button>`).join("") +
+    `</div></div>`;
+}
+function bindSeg(el, onChange) {
+  el.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    el.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    onChange(b.dataset.v);
+  };
+}
+function bindPay() { bindSeg($("#pay"), v => PAY = v); }
+
+/* ---------- qog'oz karta ---------- */
+function punchCard(m, highlight) {
+  if (m.status === "none") return `<div class="note">Bu obunachida faol obuna yo'q.</div>`;
+  const used = m.total - m.left;
+  let holes = "";
+  for (let i = 1; i <= m.total; i++)
+    holes += `<div class="hole${i <= used ? " used" : ""}${i === used && highlight ? " new" : ""}"><span>${i}</span></div>`;
+  const extra = Math.round((new Date(m.grace_end) - new Date(m.end)) / 864e5);
+  const ends = m.grace_left < 0 ? `muddati ${ddmm(m.grace_end)} da tugagan`
+    : m.in_grace ? `qo'shimcha muddat: ${ddmm(m.grace_end)} gacha`
+    : `${ddmm(m.end)} gacha${extra > 0 ? ` +${extra} kun` : ""}`;
+  return `<div class="punch">
+    <div class="ph"><span>${m.card_no ? "Karta №" + esc(m.card_no) : "Obuna kartasi"}</span><span>${esc(m.phone || "")}</span></div>
+    <div class="name">${esc(m.name)}</div>
+    <div class="holes">${holes}</div>
+    <div class="pf"><span>Qoldi: <b>${m.left} / ${m.total}</b></span><span>${ends}</span></div>
+  </div>`;
+}
+
+/* ---------- KASSA amallari ---------- */
+const OPEN = {
+  daily() {
+    let water = 0;
+    const s = ME.settings;
+    openSheet(`<h3>Kunlik tashrif</h3>
+      <div class="field"><label>Suv (${money(s.price_water)} dona)</label>
+        <div class="step"><button type="button" id="wm" aria-label="Kamaytirish">−</button><b id="wn">0</b><button type="button" id="wp" aria-label="Ko'paytirish">+</button></div></div>
+      ${payField()}
+      <div class="total"><span>Jami</span><b class="num" id="tot"></b></div>
+      <button class="go" id="save">Tashrifni yozish</button>`);
+    const upd = () => { $("#wn").textContent = water; $("#tot").textContent = money(s.price_daily + water * s.price_water); };
+    $("#wm").onclick = () => { water = Math.max(0, water - 1); upd(); };
+    $("#wp").onclick = () => { water = Math.min(20, water + 1); upd(); };
+    bindPay(); upd();
+    $("#save").onclick = e => busy(e.target, async () => {
+      const r = await call("daily", {water, pay: PAY});
+      closeSheet(); toast("✅ " + r.message); haptic("success"); refresh();
+    });
+  },
+
+  water() {
+    let qty = 1;
+    const s = ME.settings;
+    openSheet(`<h3>Suv sotish</h3>
+      <div class="field"><label>Soni</label>
+        <div class="step"><button type="button" id="wm" aria-label="Kamaytirish">−</button><b id="wn">1</b><button type="button" id="wp" aria-label="Ko'paytirish">+</button></div></div>
+      ${payField()}
+      <div class="total"><span>Jami</span><b class="num" id="tot"></b></div>
+      <button class="go" id="save">Sotuvni yozish</button>`);
+    const upd = () => { $("#wn").textContent = qty; $("#tot").textContent = money(qty * s.price_water); };
+    $("#wm").onclick = () => { qty = Math.max(1, qty - 1); upd(); };
+    $("#wp").onclick = () => { qty = Math.min(50, qty + 1); upd(); };
+    bindPay(); upd();
+    $("#save").onclick = e => busy(e.target, async () => {
+      const r = await call("water", {qty, pay: PAY});
+      closeSheet(); toast("✅ " + r.message); haptic("success"); refresh();
+    });
+  },
+
+  visit() { searchSheet("Obunachi keldi", m => memberSheet(m)); },
+
+  sub() {
+    const s = ME.settings;
+    openSheet(`<h3>Obuna sotish</h3>
+      <div class="note ok">${money(s.price_sub)}: ${s.sub_visits} tashrif, ${s.sub_months} oy va yana ${s.sub_grace} kun qo'shimcha muddat</div>
+      <div class="seg" id="mode"><button type="button" class="on" data-v="new">Yangi obunachi</button><button type="button" data-v="old">Eskisini uzaytirish</button></div>
+      <div id="subBody"></div>`);
+    const showNew = () => {
+      $("#subBody").innerHTML = `
+        <div class="field"><label>Ism va familiya</label><input class="inp" id="nName" autocomplete="off"></div>
+        <div class="field"><label>Qog'oz karta raqami (bo'lmasa bo'sh qoldiring)</label><input class="inp" id="nCard" inputmode="numeric" autocomplete="off"></div>
+        <div class="field"><label>Telefon (ixtiyoriy)</label><input class="inp" id="nPhone" inputmode="tel" autocomplete="off"></div>
+        ${payField()}
+        <button class="go" id="save">Obunani sotish</button>`;
+      bindPay();
+      $("#save").onclick = e => busy(e.target, async () => {
+        const r = await call("sub_new", {name: $("#nName").value, card: $("#nCard").value, phone: $("#nPhone").value, pay: PAY});
+        haptic("success"); refresh();
+        $("#sheetBody").innerHTML = `<h3>Obuna sotildi</h3><div class="note ok">✅ ${esc(r.message)}</div>
+          <p style="font-size:14px;color:var(--hint)">Mijoz o'z tashriflarini Telegram'da kuzatib borishi uchun QR-kodni telefonida skanerlasin.</p>
+          <button class="go" id="lnk">QR-kodni ko'rsatish</button><button class="go soft" onclick="closeSheet()">Yopish</button>`;
+        $("#lnk").onclick = () => linkSheet({id: r.member_id});
+      });
+    };
+    const showOld = () => {
+      $("#subBody").innerHTML = `<div class="field"><input class="inp" id="q" placeholder="Ism, karta yoki telefon" autocomplete="off"></div><div id="res"></div>`;
+      liveSearch($("#q"), $("#res"), m => renewSheet(m));
+      $("#q").focus();
+    };
+    bindSeg($("#mode"), v => v === "new" ? showNew() : showOld());
+    showNew();
+  },
+
+  async shift() {
+    let info;
+    try { info = await call("shift_info"); } catch (e) { return toast(e.message, true); }
+    openSheet(`<h3>Smenani yopish</h3>
+      <p class="sub" style="color:var(--hint);margin:0 0 6px">${info.since ? "Smena " + esc(ddmm(info.since.slice(0, 10)) + " " + info.since.slice(11)) + " dan beri" : "Birinchi smena"}</p>
+      <div class="field"><label>Kassadagi naqd pulni sanab, summasini yozing</label>
+        <input class="inp num" id="cash" inputmode="numeric" placeholder="Masalan: 350 000" autocomplete="off"></div>
+      <button class="go" id="save">Smenani yopish</button>`);
+    $("#cash").oninput = e => { const d = e.target.value.replace(/\D/g, ""); e.target.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, " ") : ""; };
+    $("#save").onclick = e => busy(e.target, async () => {
+      const cash = $("#cash").value.replace(/\D/g, "");
+      if (!cash) throw new Error("Summani yozing");
+      const r = await call("shift_close", {cash: +cash});
+      const d = r.diff;
+      const verdict = d === 0 ? `<div class="note ok">Kassa to'g'ri</div>` :
+        d < 0 ? `<div class="note bad">Kamomad: <b>${money(-d)}</b></div>` : `<div class="note">Ortiqcha: <b>${money(d)}</b></div>`;
+      const pays = Object.entries(r.by_pay).map(([k, v]) => `<div class="row"><div class="main">${esc(k)}</div><div class="end num">${money(v)}</div></div>`).join("") ||
+        `<div class="row"><div class="main sub">Tushum yo'q</div></div>`;
+      $("#sheetBody").innerHTML = `<h3>Smena yopildi</h3>${verdict}
+        <div class="list">${pays}
+          <div class="row"><div class="main">Hisob bo'yicha naqd</div><div class="end num">${money(r.expected)}</div></div>
+          <div class="row"><div class="main">Kassada sanaldi</div><div class="end num"><b>${money(r.actual)}</b></div></div></div>
+        <button class="go soft" onclick="closeSheet()">Yopish</button>`;
+      haptic(d === 0 ? "success" : "warning");
+    });
+    setTimeout(() => $("#cash").focus(), 250);
+  },
+};
+
+/* Obunachi qidirish (jonli) */
+function liveSearch(input, out, onPick) {
+  let timer, seq = 0;
+  input.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const q = input.value.trim(), my = ++seq;
+      if (!q) { out.innerHTML = ""; return; }
+      try {
+        const r = await call("search", {q});
+        if (my !== seq) return;
+        if (!r.members.length) { out.innerHTML = `<div class="empty">Topilmadi. Yangi obunachi bo'lsa, «Obuna sotish» orqali qo'shing.</div>`; return; }
+        out.innerHTML = `<div class="list">` + r.members.map((m, i) => memberRow(m, i)).join("") + `</div>`;
+        out.querySelectorAll("[data-i]").forEach(el => el.onclick = () => onPick(r.members[+el.dataset.i]));
+      } catch (e) { out.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    }, 220);
+  };
+}
+function statusText(m) {
+  if (m.status === "none") return "Obunasiz";
+  if (m.grace_left < 0) return "Muddati tugagan";
+  if (m.left <= 0) return "Tashriflar tugagan";
+  if (m.in_grace) return `${m.left}/${m.total} qoldi, qo'shimcha muddat ${ddmm(m.grace_end)} gacha`;
+  return `${m.left}/${m.total} qoldi, ${ddmm(m.end)} gacha`;
+}
+function memberRow(m, i) {
+  return `<div class="row" data-i="${i}" role="button" tabindex="0">
+    <span class="dot ${m.status}"></span>
+    <div class="main"><div>${esc(m.name)}</div><div class="sub">${m.card_no ? "№" + esc(m.card_no) + ", " : ""}${statusText(m)}${m.visited_today ? ", bugun kelgan" : ""}</div></div></div>`;
+}
+function searchSheet(title, onPick) {
+  openSheet(`<h3>${esc(title)}</h3><div class="field"><input class="inp" id="q" placeholder="Ism, karta raqami yoki telefon" autocomplete="off"></div><div id="res"></div>`);
+  liveSearch($("#q"), $("#res"), onPick);
+  setTimeout(() => $("#q").focus(), 250);
+}
+
+/* Obunachi kartasi: tashrif yozish yoki yangilash */
+function memberSheet(m) {
+  const dead = m.status === "none" || m.status === "expired";
+  openSheet(`<h3>${dead ? "Obuna faol emas" : "Tashrifni tasdiqlang"}</h3>
+    <div id="pc">${punchCard(m)}</div>
+    ${m.in_grace && !dead ? `<div class="note">Asosiy muddat tugagan, qo'shimcha muddat ${ddmm(m.grace_end)} gacha. Tashrif yozish mumkin.</div>` : ""}
+    ${m.visited_today && !dead ? `<div class="note">Bugun allaqachon kelgan deb yozilgan.</div>` : ""}
+    ${dead ? `<button class="go" id="renew">Obunani yangilash</button>` : `<button class="go" id="mark">Tashrifni yozish</button>`}
+    <button class="go soft" onclick="closeSheet()">Yopish</button>
+    ${tgLine(m)}`);
+  bindTgLine(m);
+  if (dead) { $("#renew").onclick = () => renewSheet(m); return; }
+  $("#mark").onclick = e => busy(e.target, async () => {
+    let r = await call("visit", {member_id: m.id});
+    if (r.confirm) {
+      if (!await askConfirm(r.confirm)) return;
+      r = await call("visit", {member_id: m.id, force: true});
+    }
+    m.left -= 1; m.visited_today = true;
+    $("#pc").innerHTML = punchCard(m, true);
+    e.target.replaceWith(Object.assign(document.createElement("div"), {className: "note ok", textContent: "✅ " + r.message}));
+    if (r.warning) $("#pc").insertAdjacentHTML("afterend", `<div class="note">${esc(r.warning)}</div>`);
+    haptic("success"); refresh();
+  });
+}
+function renewSheet(m) {
+  const s = ME.settings;
+  const active = m.status === "active" || m.status === "soon";
+  openSheet(`<h3>Obunani yangilash</h3>
+    ${punchCard(m)}
+    ${active ? `<div class="note">Joriy obunada hali ${m.left} tashrif qolgan. Yangisi ochilsa, qolganlari kuyib ketadi.</div>` : ""}
+    <div class="total"><span>${s.sub_visits} tashrif, ${s.sub_months} oy + ${s.sub_grace} kun</span><b class="num">${money(s.price_sub)}</b></div>
+    ${payField()}
+    <button class="go" id="save">Obunani yangilash</button>`);
+  bindPay();
+  $("#save").onclick = e => busy(e.target, async () => {
+    const r = await call("sub_renew", {member_id: m.id, pay: PAY});
+    closeSheet(); toast("✅ " + r.message); haptic("success"); refresh();
+  });
+}
+
+/* Obunachining Telegram'i: ulash (QR) yoki uzish */
+function tgLine(m, owner) {
+  if (m.linked) return `<div class="tgline"><span>📱 Telegram ulangan: tashriflar haqida xabar oladi</span>${owner && ME.role === "owner" ? `<button class="ghost bad" id="unlink">Uzish</button>` : ""}</div>`;
+  return `<div class="tgline"><span>Telegram ulanmagan</span><button class="ghost" id="tglink">QR-kod orqali ulash</button></div>`;
+}
+function bindTgLine(m) {
+  const l = $("#tglink"); if (l) l.onclick = () => linkSheet(m);
+  const u = $("#unlink");
+  if (u) u.onclick = async () => {
+    if (!await askConfirm(`${m.name}: Telegram uzilsinmi? U tashriflar haqida xabar olmay qoladi.`)) return;
+    try { const r = await call("member_unlink", {member_id: m.id}); toast(r.message); closeSheet(); if (MEMBERS.length) loadMembers(); }
+    catch (e) { toast(e.message, true); }
+  };
+}
+async function linkSheet(m) {
+  let r;
+  try { r = await call("member_link", {member_id: m.id}); } catch (e) { return toast(e.message, true); }
+  openSheet(`<h3>Telegram'ga ulash</h3>
+    <p style="font-size:14px;color:var(--hint);margin-top:0">Mijoz telefon kamerasi bilan QR-kodni skanerlab, botda «Start» bossin. Shundan keyin har bir tashrifi haqida xabar oladi.</p>
+    <div class="qr" id="qr"></div>
+    <p class="link">${esc(r.url)}</p>
+    <button class="go" id="share">Havolani yuborish</button>
+    <button class="go soft" id="copy">Nusxa olish</button>`);
+  $("#qr").innerHTML = /^<svg[\s>]/.test(r.qr || "") ? r.qr : `<span style="color:#666">QR-kod chiqmadi. Havolani yuboring.</span>`;
+  $("#share").onclick = () => {
+    const u = "https://t.me/share/url?url=" + encodeURIComponent(r.url) + "&text=" + encodeURIComponent("Sport zal: tashriflaringizni kuzatish uchun bosing");
+    tg && tg.openTelegramLink ? tg.openTelegramLink(u) : window.open(u);
+  };
+  $("#copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(r.url); toast("Nusxa olindi"); } catch (e) { toast("Nusxa olib bo'lmadi", true); }
+  };
+}
+
+/* ---------- OBUNACHINING O'Z EKRANI ---------- */
+function renderMe() {
+  const d = ME.member;
+  $("#meCard").innerHTML = punchCard(d);
+  if (d.status === "expired") $("#meCard").insertAdjacentHTML("beforeend", `<div class="note bad">Obunangiz tugagan. Yangilash uchun administratorga murojaat qiling.</div>`);
+  else if (d.in_grace) $("#meCard").insertAdjacentHTML("beforeend", `<div class="note">Asosiy muddat ${ddmm(d.end)} da tugadi. Qo'shimcha muddat ${ddmm(d.grace_end)} gacha: shu kungacha zalga kelishingiz mumkin. Obunani yangilashni unutmang.</div>`);
+  else if (d.status === "soon") $("#meCard").insertAdjacentHTML("beforeend", `<div class="note">Obunangiz tugab qolyapti.</div>`);
+  else if (d.status === "none") $("#meCard").innerHTML = `<div class="empty">Hozircha faol obunangiz yo'q.</div>`;
+  $("#meVisits").innerHTML = d.visits.length ? `<div class="list">` + d.visits.map(v =>
+      `<div class="row"><div class="main">${ddmm(v.slice(0, 10))}.${v.slice(0, 4)}</div><div class="end sub num">${v.slice(11, 16)}</div></div>`).join("") + `</div>`
+    : `<div class="empty">Hali tashrif yozilmagan.</div>`;
+}
+
+/* Bekor qilish */
+function cancelSheet(rec) {
+  openSheet(`<h3>Yozuvni bekor qilish</h3>
+    <div class="note bad">${esc(rec.time)}, ${esc(rec.label)}</div>
+    <div class="field"><label>Sababi</label><input class="inp" id="reason" autocomplete="off" placeholder="Masalan: xato bosildi"></div>
+    <button class="go bad" id="save">Bekor qilish</button>
+    <button class="go soft" onclick="closeSheet()">Qoldirish</button>`);
+  $("#save").onclick = e => busy(e.target, async () => {
+    const r = await call("cancel", {table: rec.table, id: rec.id, reason: $("#reason").value});
+    closeSheet(); toast(r.message); refresh();
+  });
+}
+
+/* ---------- KASSA ekrani ---------- */
+function renderKassa() {
+  $("#tVisits").textContent = ME.today_visits;
+  $("#dailyPriceHint").textContent = money(ME.settings.price_daily);
+  if (ME.role === "owner") { $("#tMoneyBox").classList.remove("hidden"); $("#tMoney").textContent = money(ME.today_revenue); }
+  $("#actTitle").textContent = ME.role === "owner" ? "Bugungi yozuvlar" : "Bugungi yozuvlarim";
+  const a = ME.activity;
+  if (!a.length) { $("#activity").innerHTML = `<div class="empty">Bugun hali yozuv yo'q.</div>`; return; }
+  $("#activity").innerHTML = `<div class="list">` + a.map((x, i) => `
+    <div class="row"><span class="t num">${esc(x.time)}</span>
+      <div class="main"><div>${esc(x.label)}</div></div>
+      ${x.can_cancel ? `<button class="ghost bad end" data-c="${i}">Bekor</button>` : ""}</div>`).join("") + `</div>`;
+  $("#activity").querySelectorAll("[data-c]").forEach(b => b.onclick = () => cancelSheet(a[+b.dataset.c]));
+}
+
+async function refresh() {
+  try { ME = await call("me"); renderKassa(); } catch (e) { /* jim */ }
+}
+
+/* ---------- HISOBOT ---------- */
+const PERIODS = [["today","Bugun"],["yesterday","Kecha"],["week","Shu hafta"],["lastweek","O'tgan hafta"],["month","Shu oy"],["lastmonth","O'tgan oy"]];
+let period = "today";
+function renderPeriods() {
+  $("#periods").innerHTML = PERIODS.map(([k, t]) => `<button class="chip${k === period ? " on" : ""}" data-p="${k}">${t}</button>`).join("");
+  $("#periods").onclick = e => { const b = e.target.closest("[data-p]"); if (b) { period = b.dataset.p; renderPeriods(); loadReport(); } };
+}
+async function loadReport() {
+  $("#reportBody").innerHTML = `<div class="skel" style="margin-top:8px;height:160px"></div>`;
+  let d;
+  try { d = await call("report", {period}); } catch (e) { $("#reportBody").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const r = d.report;
+  const payMax = Math.max(1, ...Object.values(r.by_pay));
+  const series = d.series, sMax = Math.max(1, ...series.map(x => x.revenue));
+  const hrs = d.hours.slice(6, 24), hMax = Math.max(1, ...hrs);
+  const peak = hrs.indexOf(Math.max(...hrs)) + 6;
+  $("#reportBody").innerHTML = `
+    <div class="profit">
+      <div class="lbl">${esc(d.title)}, ${esc(d.dates)}: sof foyda</div>
+      <div class="val num${r.profit < 0 ? " neg" : ""}">${money(r.profit)}</div>
+      <div class="split">
+        <div>Tushum<b class="num">${short(r.revenue)}</b></div>
+        <div>Xarajat<b class="num">${short(r.expenses)}</b></div>
+        <div>Tashrif<b class="num">${r.daily_visits + r.sub_visits}</b></div>
+      </div>
+    </div>
+
+    <h2>Tushum tarkibi</h2>
+    <div class="list">
+      <div class="row"><div class="main"><div>Kunlik tashrif</div><div class="sub">${r.daily_visits} kishi</div></div><div class="end num">${money(r.rev_daily)}</div></div>
+      <div class="row"><div class="main"><div>Obuna</div><div class="sub">${r.new_subs} ta sotildi, ${r.sub_visits} tashrif</div></div><div class="end num">${money(r.rev_sub)}</div></div>
+      <div class="row"><div class="main"><div>Suv</div><div class="sub">${r.water_qty} dona</div></div><div class="end num">${money(r.rev_water)}</div></div>
+    </div>
+
+    <h2>To'lov turlari</h2>
+    <div class="panel">${Object.keys(r.by_pay).length ? Object.entries(r.by_pay).map(([k, v]) =>
+      `<div class="hbar"><span class="n">${esc(k)}</span><span class="tr"><i style="width:${v / payMax * 100}%"></i></span><span class="v num">${money(v)}</span></div>`).join("")
+      : `<span class="sub" style="color:var(--hint)">Tushum yo'q</span>`}</div>
+
+    <h2>Oxirgi 30 kun tushumi</h2>
+    <div class="panel">
+      <div class="bars">${series.map((x, i) => `<i class="${x.revenue ? "" : "zero"}${i === series.length - 1 ? " today" : ""}" style="height:${x.revenue / sMax * 100}%" title="${ddmm(x.date)}: ${money(x.revenue)}"></i>`).join("")}</div>
+      <div class="axis"><span>${ddmm(series[0].date)}</span><span>eng ko'pi ${short(sMax)}</span><span>bugun</span></div>
+    </div>
+
+    <h2>Gavjum soatlar</h2>
+    <div class="panel">
+      <div class="bars" style="height:90px">${hrs.map(v => `<i class="${v ? "" : "zero"}" style="height:${v / hMax * 100}%"></i>`).join("")}</div>
+      <div class="axis"><span>06:00</span><span>${Math.max(...hrs) ? "eng gavjumi " + String(peak).padStart(2, "0") + ":00" : "tashrif yo'q"}</span><span>23:00</span></div>
+    </div>
+
+    <h2>Smenalar</h2>
+    ${d.shifts.length ? `<div class="list">` + d.shifts.map(s => `<div class="row">
+        <span class="dot ${s.diff === 0 ? "active" : s.diff < 0 ? "expired" : "soon"}"></span>
+        <div class="main"><div>${esc(s.admin_name)}</div><div class="sub">${ddmm(s.closed_at.slice(0, 10))} ${s.closed_at.slice(11, 16)}, naqd ${money(s.actual_cash)}</div></div>
+        <div class="end num">${s.diff === 0 ? "to'g'ri" : (s.diff < 0 ? "−" : "+") + money(Math.abs(s.diff))}</div></div>`).join("") + `</div>`
+      : `<div class="empty">Hali smena yopilmagan.</div>`}
+
+    <h2>Xarajatlar</h2>
+    ${d.expenses.length ? `<div class="list">` + d.expenses.map(x => `<div class="row">
+        <div class="main"><div>${esc(x.category)}</div><div class="sub">${ddmm(x.created_at.slice(0, 10))}, ${esc(x.pay_type)}${x.note ? ", " + esc(x.note) : ""}</div></div>
+        <div class="end num">${money(x.amount)}</div></div>`).join("") + `</div>`
+      : `<div class="empty">Bu davrda xarajat yozilmagan.</div>`}
+    <button class="go plain" id="addExp">Xarajat qo'shish</button>
+    <p style="color:var(--hint);font-size:13px;text-align:center;margin:14px 0 0">Faol obunachilar: ${d.active_subs}${r.cancelled ? `. Bekor qilingan yozuvlar: ${r.cancelled}` : ""}</p>`;
+  $("#addExp").onclick = expenseSheet;
+}
+function expenseSheet() {
+  let cat = ME.expense_categories[0];
+  openSheet(`<h3>Xarajat qo'shish</h3>
+    <div class="field"><label>Turi</label><select class="inp" id="cat">${ME.expense_categories.map(c => `<option>${esc(c)}</option>`).join("")}</select></div>
+    <div class="field"><label>Summa</label><input class="inp num" id="amt" inputmode="numeric" autocomplete="off"></div>
+    ${payField()}
+    <div class="field"><label>Izoh (ixtiyoriy)</label><input class="inp" id="note" autocomplete="off"></div>
+    <button class="go" id="save">Xarajatni saqlash</button>`);
+  bindPay();
+  $("#cat").onchange = e => cat = e.target.value;
+  $("#amt").oninput = e => { const d = e.target.value.replace(/\D/g, ""); e.target.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, " ") : ""; };
+  $("#save").onclick = e => busy(e.target, async () => {
+    const amount = $("#amt").value.replace(/\D/g, "");
+    if (!amount) throw new Error("Summani yozing");
+    const r = await call("expense", {category: cat, amount: +amount, pay: PAY, note: $("#note").value});
+    closeSheet(); toast("✅ " + r.message); loadReport();
+  });
+}
+
+/* ---------- OBUNACHILAR ---------- */
+const FILTERS = [["all","Hammasi"],["active","Faol"],["soon","Tugayapti"],["expired","Tugagan"],["none","Obunasiz"]];
+let mFilter = "all", MEMBERS = [];
+function renderMembers() {
+  $("#mFilters").innerHTML = FILTERS.map(([k, t]) => {
+    const n = k === "all" ? MEMBERS.length : MEMBERS.filter(m => m.status === k).length;
+    return `<button class="chip${k === mFilter ? " on" : ""}" data-f="${k}">${t} ${n}</button>`;
+  }).join("");
+  const q = $("#mSearch").value.trim().toLowerCase();
+  const list = MEMBERS.filter(m => (mFilter === "all" || m.status === mFilter) &&
+    (!q || m.name.toLowerCase().includes(q) || (m.card_no || "") === q || (m.phone || "").includes(q)));
+  $("#mList").innerHTML = list.length ? `<div class="list" style="margin-top:4px">` + list.map((m, i) => memberRow(m, i)).join("") + `</div>`
+    : `<div class="empty" style="margin-top:4px">${MEMBERS.length ? "Bu bo'limda obunachi yo'q." : "Hali obunachi yo'q. Kassa bo'limidagi «Obuna sotish» orqali qo'shing."}</div>`;
+  $("#mList").querySelectorAll("[data-i]").forEach(el => el.onclick = () => memberDetail(list[+el.dataset.i]));
+}
+$("#mFilters").onclick = e => { const b = e.target.closest("[data-f]"); if (b) { mFilter = b.dataset.f; renderMembers(); } };
+$("#mSearch").oninput = renderMembers;
+async function loadMembers() {
+  $("#mList").innerHTML = `<div class="skel" style="margin-top:4px"></div>`;
+  try { MEMBERS = (await call("members")).members; renderMembers(); }
+  catch (e) { $("#mList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function memberDetail(m) {
+  let d;
+  try { d = (await call("member", {id: m.id})).member; } catch (e) { return toast(e.message, true); }
+  const dead = d.status === "none" || d.status === "expired";
+  const visits = d.visits.length ? `<div class="list">` + d.visits.map(v => `<div class="row"><div class="main">${ddmm(v.slice(0, 10))}.${v.slice(0, 4)}</div><div class="end sub num">${v.slice(11, 16)}</div></div>`).join("") + `</div>`
+    : `<div class="empty">Tashrif yo'q.</div>`;
+  openSheet(`<h3>${esc(d.name)}</h3>${punchCard(d)}
+    ${dead ? `<button class="go" id="renew">Obunani yangilash</button>` : `<button class="go" id="mark">Tashrifni yozish</button><button class="go soft" id="renew">Obunani yangilash</button>`}
+    ${tgLine(d, true)}
+    <h2 style="margin-left:2px">Oxirgi tashriflar</h2>${visits}`);
+  bindTgLine(d, true);
+  $("#renew").onclick = () => renewSheet(d);
+  if (!dead) $("#mark").onclick = () => memberSheet(Object.assign(d, {visited_today: d.visits.some(v => v.slice(0, 10) === localDate())}));
+}
+
+/* ---------- SOZLAMALAR ---------- */
+function renderPrices() {
+  const s = ME.settings, n = ME.setting_names;
+  $("#prices").innerHTML = Object.keys(n).map(k => `<div class="row" data-k="${k}" role="button" tabindex="0">
+    <div class="main">${esc(n[k].replace(" (so'm)", ""))}</div><div class="end num"><b>${k.startsWith("price") ? money(s[k]) : s[k]}</b></div>
+    <button class="ghost end">O'zgartirish</button></div>`).join("");
+  $("#prices").querySelectorAll("[data-k]").forEach(el => el.onclick = () => {
+    const k = el.dataset.k;
+    openSheet(`<h3>${esc(n[k].replace(" (so'm)", ""))}</h3>
+      <div class="field"><input class="inp num" id="val" inputmode="numeric" value="${s[k]}"></div>
+      <p style="color:var(--hint);font-size:14px">Yangi qiymat keyingi yozuvlardan boshlab ishlaydi.</p>
+      <button class="go" id="save">Saqlash</button>`);
+    $("#save").onclick = e => busy(e.target, async () => {
+      const r = await call("setting", {key: k, value: +$("#val").value.replace(/\D/g, "")});
+      ME.settings = r.settings; closeSheet(); toast("✅ Saqlandi"); renderPrices(); renderKassa();
+    });
+  });
+}
+function renderAdmins(list) {
+  $("#admins").innerHTML = list.length ? list.map(a => `<div class="row"><div class="main"><div>${esc(a.name)}</div><div class="sub num">ID ${a.tg_id}</div></div>
+      <button class="ghost bad end" data-id="${a.tg_id}" data-n="${esc(a.name)}">O'chirish</button></div>`).join("")
+    : `<div class="row"><div class="main sub">Hozircha admin yo'q.</div></div>`;
+  $("#admins").querySelectorAll("[data-id]").forEach(b => b.onclick = async () => {
+    if (!await askConfirm(`${b.dataset.n} adminlikdan olib tashlansinmi?`)) return;
+    try { const r = await call("admin_remove", {tg_id: +b.dataset.id}); renderAdmins(r.admins); toast(r.message); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+async function loadSettings() {
+  renderPrices();
+  try { renderAdmins((await call("admins")).admins); } catch (e) { toast(e.message, true); }
+}
+$("#addAdmin").onclick = () => {
+  openSheet(`<h3>Admin qo'shish</h3>
+    <p style="color:var(--hint);font-size:14px;margin-top:0">Yangi admin botga /start bossin: bot unga ID raqamini ko'rsatadi.</p>
+    <div class="field"><label>Telegram ID</label><input class="inp num" id="aid" inputmode="numeric" autocomplete="off"></div>
+    <div class="field"><label>Ismi</label><input class="inp" id="aname" autocomplete="off"></div>
+    <button class="go" id="save">Admin qo'shish</button>`);
+  $("#save").onclick = e => busy(e.target, async () => {
+    const r = await call("admin_add", {tg_id: +$("#aid").value.replace(/\D/g, ""), name: $("#aname").value});
+    renderAdmins(r.admins); closeSheet(); toast("✅ " + r.message);
+    if (r.warning) setTimeout(() => toast(r.warning, true), 2800);
+  });
+};
+
+/* ---------- tablar ---------- */
+const LOADERS = {kassa: refresh, report: () => { renderPeriods(); loadReport(); }, members: loadMembers, settings: loadSettings};
+$("#tabs").onclick = e => {
+  const b = e.target.closest("[data-tab]"); if (!b) return;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section.screen").forEach(s => s.classList.toggle("on", s.id === "s-" + b.dataset.tab));
+  $("#hdr").classList.toggle("hidden", b.dataset.tab !== "kassa");
+  window.scrollTo(0, 0);
+  LOADERS[b.dataset.tab]();
+};
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => OPEN[b.dataset.open]());
+
+/* ---------- boshlash ---------- */
+function fatal(title, text) {
+  $("#loading").classList.add("hidden");
+  $("#fatal").innerHTML = `<b>${esc(title)}</b>${esc(text)}`;
+  $("#fatal").classList.remove("hidden");
+}
+(async function init() {
+  if (!API) return fatal("Ilova manzili topilmadi", "Ilovani botdagi «🏋️ Zal» tugmasi orqali oching.");
+  if (!tg || !tg.initData) return fatal("Telegram orqali oching", "Bu sahifa faqat bot ichida ishlaydi.");
+  try { ME = await call("me"); }
+  catch (e) {
+    if (e.status === 403) return fatal("Ruxsat yo'q", e.message.replace(/^Ruxsat yo'q\.\s*/, "") + ". Obunachi bo'lsangiz, botga /start bosib telefon raqamingizni yuboring. Administrator bo'lsangiz, shu raqamni zal egasiga yuboring.");
+    if (e.status === 401) return fatal("Telegram orqali oching", "Ilovani botdagi «🏋️ Zal» tugmasi orqali qayta oching.");
+    return fatal("Ulanib bo'lmadi", "Bot ishlayotgan kompyuter o'chiq yoki internetga ulanmagan bo'lishi mumkin. Bir ozdan keyin qayta oching.");
+  }
+  $("#loading").classList.add("hidden");
+  if (ME.role === "member") {
+    document.body.classList.add("no-tabs");
+    $("#s-me").classList.add("on");
+    $("#s-me").insertAdjacentHTML("afterbegin", `<p style="margin:6px 6px 12px;color:var(--hint)">Salom, <b style="color:var(--text)">${esc(ME.name.split(" ")[0])}</b>! Obuna kartangiz:</p>`);
+    return renderMe();
+  }
+  $("#hdr").classList.remove("hidden");
+  $("#whoName").innerHTML = "<b>" + esc(ME.name) + "</b>";
+  $("#whoRole").textContent = ME.role === "owner" ? "Ega" : "Admin";
+  if (ME.role === "owner") $("#tabs").classList.remove("hidden"); else document.body.classList.add("no-tabs");
+  $("#s-kassa").classList.add("on");
+  renderKassa();
+})();
+</script>
+</body>
+</html>
