@@ -169,6 +169,25 @@ nav.tabs button.on .ic{filter:none;opacity:1}
 .link{word-break:break-all;font-size:13px;color:var(--hint);text-align:center;margin:0 0 6px}
 .tgline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 2px 0;font-size:14px;color:var(--hint)}
 .skel{height:84px;border-radius:var(--r);background:var(--bg);opacity:.6}
+.toast{white-space:pre-line}
+/* ---- sklad ---- */
+.stock{background:var(--bg);border-radius:var(--r);padding:18px 16px 14px}
+.stock .lbl{color:var(--hint);font-size:14px}
+.stock .val{font-family:var(--display);font-weight:700;font-size:44px;line-height:1.1;margin:4px 0 2px}
+.stock .val small{font-family:inherit;font-size:16px;font-weight:500;color:var(--hint);margin-left:6px}
+.stock .state{display:inline-block;font-size:13px;font-weight:600;border-radius:8px;padding:3px 8px;margin-top:6px}
+.stock .state.ok{background:color-mix(in srgb,var(--ok) 16%,var(--bg));color:var(--ok)}
+.stock .state.low{background:color-mix(in srgb,var(--warn) 22%,var(--bg));color:#8a6400}
+.stock .state.neg{background:color-mix(in srgb,var(--bad) 15%,var(--bg));color:var(--bad)}
+.gauge{height:8px;background:var(--bg2);border-radius:4px;margin:14px 0 4px;overflow:hidden}
+.gauge i{display:block;height:100%;border-radius:4px;background:var(--ok)}
+.stock .split{margin-top:12px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pgrid button{border:1px solid var(--sep);background:var(--bg2);border-radius:12px;padding:11px 12px;text-align:left;font-weight:600;font-size:15px}
+.pgrid button em{display:block;font-style:normal;font-weight:400;font-size:13px;color:var(--hint);margin-top:2px}
+.pgrid button.on{border-color:var(--btn);background:color-mix(in srgb,var(--btn) 12%,var(--bg))}
+.mv{font-family:var(--display);font-weight:500;font-size:15px}
+.mv.plus{color:var(--ok)}.mv.minus{color:var(--text)}
 </style>
 </head>
 <body>
@@ -191,7 +210,8 @@ nav.tabs button.on .ic{filter:none;opacity:1}
       <button class="act wide" data-open="daily"><span class="ic">➕</span><div><span>Kunlik tashrif</span><em id="dailyPriceHint"></em></div></button>
       <button class="act" data-open="sub"><span class="ic">🆕</span><span>Obuna sotish</span></button>
       <button class="act" data-open="water"><span class="ic">💧</span><span>Suv</span></button>
-      <button class="act" data-open="shift"><span class="ic">🔒</span><span>Smenani yopish</span></button>
+      <button class="act" data-open="product"><span class="ic">🥤</span><span>Sport ozuqa</span></button>
+      <button class="act wide" data-open="shift"><span class="ic">🔒</span><div><span>Smenani yopish</span><em>Kassadagi naqd pulni sanash</em></div></button>
     </div>
     <h2 id="actTitle">Bugungi yozuvlarim</h2>
     <div id="activity"></div>
@@ -218,6 +238,11 @@ nav.tabs button.on .ic{filter:none;opacity:1}
     <button class="go" id="addExpense" style="margin-top:14px">Xarajat qo'shish</button>
   </section>
 
+  <!-- SKLAD (ega) -->
+  <section class="screen" id="s-stock">
+    <div id="stockBody"></div>
+  </section>
+
   <!-- OBUNACHILAR -->
   <section class="screen" id="s-members">
     <input class="inp" id="mSearch" placeholder="Ism, karta yoki telefon" autocomplete="off">
@@ -229,6 +254,9 @@ nav.tabs button.on .ic{filter:none;opacity:1}
   <section class="screen" id="s-settings">
     <h2>Narxlar</h2>
     <div class="list" id="prices"></div>
+    <h2>Sport ozuqalari</h2>
+    <div class="list" id="products"></div>
+    <button class="go plain" id="editProducts" style="margin-top:10px">Ro'yxat va narxlarni o'zgartirish</button>
     <h2>Adminlar</h2>
     <div class="list" id="admins"></div>
     <button class="go plain" id="addAdmin" style="margin-top:10px">Admin qo'shish</button>
@@ -239,6 +267,7 @@ nav.tabs button.on .ic{filter:none;opacity:1}
   <button data-tab="kassa" class="on"><span class="ic">🧾</span>Kassa</button>
   <button data-tab="report"><span class="ic">📊</span>Hisobot</button>
   <button data-tab="expenses"><span class="ic">💸</span>Xarajat</button>
+  <button data-tab="stock"><span class="ic">📦</span>Sklad</button>
   <button data-tab="members"><span class="ic">👥</span>Obunachi</button>
   <button data-tab="settings"><span class="ic">⚙️</span>Sozlama</button>
 </nav>
@@ -372,14 +401,17 @@ const OPEN = {
     bindPay(); upd();
     $("#save").onclick = e => busy(e.target, async () => {
       const r = await call("daily", {water, pay: PAY});
-      closeSheet(); toast("✅ " + r.message); haptic("success"); refresh();
+      closeSheet(); toast("✅ " + r.message + (r.warning ? "\n" + r.warning : "")); haptic("success"); refresh();
     });
   },
 
   water() {
     let qty = 1;
     const s = ME.settings;
+    const st = ME.water_stock;
     openSheet(`<h3>Suv sotish</h3>
+      ${st <= 0 ? `<div class="note bad">Sklad hisobida suv ${st} dona. Sotuv yoziladi, lekin egaga kirimni kiritishni ayting.</div>`
+        : st <= s.water_low ? `<div class="note">Skladda ${st} dona suv qoldi.</div>` : `<p style="color:var(--hint);font-size:14px;margin:-6px 0 0">Skladda: ${st} dona</p>`}
       <div class="field"><label>Soni</label>
         <div class="step"><button type="button" id="wm" aria-label="Kamaytirish">−</button><b id="wn">1</b><button type="button" id="wp" aria-label="Ko'paytirish">+</button></div></div>
       ${payField()}
@@ -391,6 +423,44 @@ const OPEN = {
     bindPay(); upd();
     $("#save").onclick = e => busy(e.target, async () => {
       const r = await call("water", {qty, pay: PAY});
+      closeSheet(); toast("✅ " + r.message + (r.warning ? "\n" + r.warning : "")); haptic("success"); refresh();
+    });
+  },
+
+  product() {
+    const items = ME.products;
+    let pick = items.length ? 0 : -1, qty = 1;   // -1 = Boshqa
+    openSheet(`<h3>Sport ozuqa sotish</h3>
+      <div class="pgrid" id="pg">${items.map((p, i) => `<button type="button" data-i="${i}"><span>${esc(p.name)}</span><em>${p.price ? money(p.price) : "narx yoziladi"}</em></button>`).join("")}
+        <button type="button" data-i="-1"><span>Boshqa</span><em>nomi va narxini yozasiz</em></button></div>
+      <div class="field hidden" id="nameBox"><label>Mahsulot nomi</label><input class="inp" id="pname" autocomplete="off" placeholder="Masalan: Shaker"></div>
+      <div class="field"><label>1 donasining narxi</label><input class="inp num" id="price" inputmode="numeric" autocomplete="off" placeholder="Masalan: 25 000"></div>
+      <div class="field"><label>Soni</label>
+        <div class="step"><button type="button" id="qm" aria-label="Kamaytirish">−</button><b id="qn">1</b><button type="button" id="qp" aria-label="Ko'paytirish">+</button></div></div>
+      ${payField()}
+      <div class="total"><span>Jami</span><b class="num" id="tot"></b></div>
+      <button class="go" id="save">Sotuvni yozish</button>`);
+    fmtInput($("#price"));
+    const priceVal = () => +$("#price").value.replace(/\D/g, "") || 0;
+    const upd = () => { $("#qn").textContent = qty; $("#tot").textContent = money(qty * priceVal()); };
+    const select = i => {
+      pick = i;
+      $("#pg").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
+      $("#nameBox").classList.toggle("hidden", i !== -1);
+      $("#price").value = i >= 0 ? spaced(items[i].price) : "";
+      upd();
+      if (i === -1) $("#pname").focus(); else if (!items[i].price) $("#price").focus();
+    };
+    $("#pg").onclick = e => { const b = e.target.closest("[data-i]"); if (b) select(+b.dataset.i); };
+    $("#price").addEventListener("input", upd);
+    $("#qm").onclick = () => { qty = Math.max(1, qty - 1); upd(); };
+    $("#qp").onclick = () => { qty = Math.min(100, qty + 1); upd(); };
+    bindPay(); select(pick);
+    $("#save").onclick = e => busy(e.target, async () => {
+      const name = pick >= 0 ? items[pick].name : $("#pname").value.trim();
+      if (name.length < 2) throw new Error("Mahsulot nomini yozing");
+      if (!priceVal()) throw new Error("Narxini yozing");
+      const r = await call("product", {name, qty, price: priceVal(), pay: PAY});
       closeSheet(); toast("✅ " + r.message); haptic("success"); refresh();
     });
   },
@@ -645,6 +715,7 @@ async function loadReport() {
       <div class="row"><div class="main"><div>Kunlik tashrif</div><div class="sub">${r.daily_visits} kishi</div></div><div class="end num">${money(r.rev_daily)}</div></div>
       <div class="row"><div class="main"><div>Obuna</div><div class="sub">${r.new_subs} ta sotildi, ${r.sub_visits} tashrif</div></div><div class="end num">${money(r.rev_sub)}</div></div>
       <div class="row"><div class="main"><div>Suv</div><div class="sub">${r.water_qty} dona</div></div><div class="end num">${money(r.rev_water)}</div></div>
+      <div class="row"><div class="main"><div>Sport ozuqa</div><div class="sub">${r.products.length ? r.products.map(([n, q]) => esc(n) + " ×" + q).join(", ") : "sotilmagan"}</div></div><div class="end num">${money(r.rev_product)}</div></div>
     </div>
 
     <h2>To'lov turlari</h2>
@@ -770,6 +841,96 @@ function catsSheet(cats) {
   });
 }
 
+/* ---------- SKLAD (ega) ---------- */
+const MOVE_NAMES = {in: "Suv keldi", sale: "Sotildi", count: "Sanab tuzatildi"};
+let STOCK = null;
+async function loadStock() {
+  if (!STOCK) $("#stockBody").innerHTML = `<div class="skel" style="height:170px"></div>`;
+  try { STOCK = await call("stock"); } catch (e) { $("#stockBody").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  renderStock();
+}
+function renderStock() {
+  const d = STOCK, st = d.stock;
+  const cls = st < 0 ? "neg" : st <= d.low ? "low" : "ok";
+  const label = st < 0 ? "Hisobda manfiy: kirim yozilmagan, sanab chiqing" : st <= d.low ? "Kam qoldi, buyurtma bering" : "Yetarli";
+  const full = Math.max(d.low * 3, st, 1);
+  const hist = d.history.length ? `<div class="list">` + d.history.map((m, i) => `<div class="row">
+      <div class="main"><div>${MOVE_NAMES[m.kind] || esc(m.kind)}${m.paid ? `, ${money(m.paid)}` : ""}</div>
+        <div class="sub">${ddmm(m.created_at.slice(0, 10))} ${m.created_at.slice(11, 16)}, ${esc(m.who)}${m.note && m.kind !== "count" ? ", " + esc(m.note) : ""}</div></div>
+      <div class="end"><div class="mv num ${m.qty > 0 ? "plus" : "minus"}">${m.qty > 0 ? "+" : "−"}${Math.abs(m.qty)}</div>
+        ${m.kind !== "sale" ? `<button class="ghost bad" data-x="${i}">Bekor</button>` : ""}</div></div>`).join("") + `</div>`
+    : `<div class="empty">Hali harakat yo'q. Skladdagi suvni sanab, «Sanab chiqdim» orqali boshlang'ich sonini kiriting.</div>`;
+  $("#stockBody").innerHTML = `
+    <div class="stock">
+      <div class="lbl">💧 Suv skladda</div>
+      <div class="val num">${st}<small>dona</small></div>
+      <span class="state ${cls}">${label}</span>
+      <div class="gauge"><i style="width:${Math.max(0, Math.min(100, st / full * 100))}%;background:var(--${cls === "ok" ? "ok" : cls === "low" ? "warn" : "bad"})"></i></div>
+      <div class="axis"><span>0</span><span>ogohlantirish: ${d.low} dona</span></div>
+      <div class="split">
+        <div>Shu oy keldi<b class="num">${d.month.in}</b></div>
+        <div>Shu oy sotildi<b class="num">${d.month.sold}</b></div>
+        <div>Sanashda<b class="num">${d.month.fixed > 0 ? "+" : ""}${d.month.fixed}</b></div>
+      </div>
+    </div>
+    <button class="go" id="stAdd">Suv keldi: skladga qo'shish</button>
+    <button class="go plain" id="stCount">Sanab chiqdim: haqiqiy sonini kiritish</button>
+    <h2>Harakatlar</h2>${hist}
+    <p style="color:var(--hint);font-size:13px;text-align:center;margin:14px 8px 0">Suv sotilganda (admin yoki siz) skladdan o'zi ayiriladi. Sotuv bekor qilinsa, suv skladga qaytadi.</p>`;
+  $("#stAdd").onclick = stockAddSheet;
+  $("#stCount").onclick = stockCountSheet;
+  $("#stockBody").querySelectorAll("[data-x]").forEach(b => b.onclick = async () => {
+    const m = d.history[+b.dataset.x];
+    const extra = m.paid ? ` Unga bog'langan ${money(m.paid)} xarajat ham o'chadi.` : "";
+    if (!await askConfirm(`«${MOVE_NAMES[m.kind]}: ${m.qty > 0 ? "+" : ""}${m.qty}» bekor qilinsinmi?${extra}`)) return;
+    try { STOCK = await call("stock_cancel", {id: m.id}); renderStock(); toast(STOCK.message); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+function stockAddSheet() {
+  let qty = 0;
+  openSheet(`<h3>Suv keldi</h3>
+    <div class="field"><label>Necha dona keldi</label><input class="inp num" id="sq" inputmode="numeric" autocomplete="off" placeholder="Masalan: 48"></div>
+    <div class="chips" id="sqq" style="margin-top:-4px">${[12, 24, 48, 96].map(n => `<button type="button" class="chip" data-n="${n}">+${n}</button>`).join("")}</div>
+    <div class="field"><label>To'langan summa (ixtiyoriy: yozsangiz, xarajatga ham tushadi)</label><input class="inp num" id="sp" inputmode="numeric" autocomplete="off" placeholder="Masalan: 120 000"></div>
+    <div id="payBox" class="hidden">${payField()}</div>
+    <div class="field"><label>Izoh (ixtiyoriy)</label><input class="inp" id="sn" autocomplete="off" placeholder="Masalan: Nestle, 0.5 l"></div>
+    <div class="total"><span>Sklad bo'ladi</span><b class="num" id="after">${STOCK.stock}</b></div>
+    <button class="go" id="save">Skladga qo'shish</button>`);
+  const read = () => { qty = +$("#sq").value.replace(/\D/g, "") || 0; $("#after").textContent = STOCK.stock + qty + " dona"; };
+  $("#sq").oninput = read; read();
+  $("#sqq").onclick = e => { const b = e.target.closest("[data-n]"); if (b) { $("#sq").value = qty + +b.dataset.n; read(); } };
+  fmtInput($("#sp"));
+  $("#sp").addEventListener("input", () => $("#payBox").classList.toggle("hidden", !$("#sp").value));
+  bindPay();
+  setTimeout(() => $("#sq").focus(), 250);
+  $("#save").onclick = e => busy(e.target, async () => {
+    if (!qty) throw new Error("Sonini yozing");
+    const paid = +$("#sp").value.replace(/\D/g, "") || 0;
+    STOCK = await call("stock_add", {qty, paid, pay: PAY, note: $("#sn").value});
+    closeSheet(); renderStock(); toast("✅ " + STOCK.message); haptic("success");
+  });
+}
+function stockCountSheet() {
+  openSheet(`<h3>Sanab chiqdim</h3>
+    <div class="note ok">Hisob bo'yicha skladda <b>${STOCK.stock} dona</b> bo'lishi kerak.</div>
+    <div class="field"><label>Haqiqatda nechta bor?</label><input class="inp num" id="sc" inputmode="numeric" autocomplete="off"></div>
+    <div id="diff" style="font-size:14px;color:var(--hint);min-height:20px"></div>
+    <button class="go" id="save">Saqlash</button>`);
+  $("#sc").oninput = e => {
+    const v = e.target.value.replace(/\D/g, ""); e.target.value = v;
+    const d = v === "" ? null : +v - STOCK.stock;
+    $("#diff").textContent = d === null ? "" : d === 0 ? "Hisob to'g'ri" : d < 0 ? `Kamomad: ${-d} dona` : `Ortiqcha: ${d} dona`;
+  };
+  setTimeout(() => $("#sc").focus(), 250);
+  $("#save").onclick = e => busy(e.target, async () => {
+    const v = $("#sc").value;
+    if (v === "") throw new Error("Sonini yozing");
+    STOCK = await call("stock_count", {actual: +v});
+    closeSheet(); renderStock(); toast(STOCK.message); haptic("success");
+  });
+}
+
 /* ---------- OBUNACHILAR ---------- */
 const FILTERS = [["all","Hammasi"],["active","Faol"],["soon","Tugayapti"],["expired","Tugagan"],["none","Obunasiz"]];
 let mFilter = "all", MEMBERS = [];
@@ -835,8 +996,36 @@ function renderAdmins(list) {
     catch (e) { toast(e.message, true); }
   });
 }
+function renderProducts() {
+  const p = ME.products;
+  $("#products").innerHTML = p.length ? p.map(x => `<div class="row"><div class="main">${esc(x.name)}</div><div class="end num">${x.price ? `<b>${money(x.price)}</b>` : `<span class="sub">sotishda yoziladi</span>`}</div></div>`).join("")
+    : `<div class="row"><div class="main sub">Ro'yxat bo'sh. Sotuvda faqat «Boshqa» chiqadi.</div></div>`;
+}
+$("#editProducts").onclick = () => {
+  let list = ME.products.map(x => ({...x}));
+  const draw = () => {
+    $("#plist").innerHTML = list.map((c, i) => `<div class="row" style="padding:10px 0;gap:8px">
+      <input class="inp" data-n="${i}" value="${esc(c.name)}" placeholder="Nomi" style="flex:1.3">
+      <input class="inp num" data-a="${i}" value="${spaced(c.price)}" inputmode="numeric" placeholder="narxi" style="flex:1">
+      <button class="ghost bad" data-x="${i}" aria-label="O'chirish">✕</button></div>`).join("");
+    $("#plist").querySelectorAll("[data-n]").forEach(el => el.oninput = () => list[+el.dataset.n].name = el.value);
+    $("#plist").querySelectorAll("[data-a]").forEach(el => { fmtInput(el); el.addEventListener("input", () => list[+el.dataset.a].price = +el.value.replace(/\D/g, "") || 0); });
+    $("#plist").querySelectorAll("[data-x]").forEach(b => b.onclick = () => { list.splice(+b.dataset.x, 1); draw(); });
+  };
+  openSheet(`<h3>Sport ozuqalari</h3>
+    <p style="color:var(--hint);font-size:14px;margin-top:0">Narx qo'ysangiz, sotishda o'zi yoziladi (admin o'zgartira oladi). Narxi har xil bo'lsa, bo'sh qoldiring. Ro'yxatda yo'q narsa «Boshqa» orqali sotiladi.</p>
+    <div id="plist"></div>
+    <button class="go soft" id="addP">Yangi mahsulot qo'shish</button>
+    <button class="go" id="save">Saqlash</button>`);
+  draw();
+  $("#addP").onclick = () => { list.push({name: "", price: 0}); draw(); const ins = $("#plist").querySelectorAll("[data-n]"); ins[ins.length - 1].focus(); };
+  $("#save").onclick = e => busy(e.target, async () => {
+    const r = await call("products_save", {products: list.filter(c => c.name.trim())});
+    ME.products = r.products; closeSheet(); toast("✅ Saqlandi"); renderProducts();
+  });
+};
 async function loadSettings() {
-  renderPrices();
+  renderPrices(); renderProducts();
   try { renderAdmins((await call("admins")).admins); } catch (e) { toast(e.message, true); }
 }
 $("#addAdmin").onclick = () => {
@@ -853,7 +1042,7 @@ $("#addAdmin").onclick = () => {
 };
 
 /* ---------- tablar ---------- */
-const LOADERS = {kassa: refresh, report: () => { renderPeriods(); loadReport(); }, expenses: loadExpenses, members: loadMembers, settings: loadSettings};
+const LOADERS = {kassa: refresh, report: () => { renderPeriods(); loadReport(); }, expenses: loadExpenses, stock: loadStock, members: loadMembers, settings: loadSettings};
 $("#tabs").onclick = e => {
   const b = e.target.closest("[data-tab]"); if (!b) return;
   document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
