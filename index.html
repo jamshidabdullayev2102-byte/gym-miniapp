@@ -188,6 +188,11 @@ nav.tabs button.on .ic{filter:none;opacity:1}
 .pgrid button.on{border-color:var(--btn);background:color-mix(in srgb,var(--btn) 12%,var(--bg))}
 .mv{font-family:var(--display);font-weight:500;font-size:15px}
 .mv.plus{color:var(--ok)}.mv.minus{color:var(--text)}
+/* ---- asosiy ekranga qo'shish ---- */
+.homeadd{display:flex;align-items:center;gap:14px;width:100%;border:0;border-radius:var(--r);background:var(--bg);padding:14px 16px;margin-top:18px;text-align:left}
+.homeadd .ic{font-size:28px}
+.homeadd span{display:block;font-weight:600;font-size:15px}
+.homeadd em{display:block;font-style:normal;font-size:13px;color:var(--hint);margin-top:2px}
 </style>
 </head>
 <body>
@@ -215,6 +220,7 @@ nav.tabs button.on .ic{filter:none;opacity:1}
     </div>
     <h2 id="actTitle">Bugungi yozuvlarim</h2>
     <div id="activity"></div>
+    <button class="homeadd hidden" data-homeadd><span class="ic">📲</span><div><span>Asosiy ekranga qo'shish</span><em>Telefon ekranida alohida belgi bo'ladi, bir bosishda ochiladi</em></div></button>
   </section>
 
   <!-- OBUNACHI (mijozning o'zi) -->
@@ -223,6 +229,7 @@ nav.tabs button.on .ic{filter:none;opacity:1}
     <h2>Tashriflarim</h2>
     <div id="meVisits"></div>
     <p style="color:var(--hint);font-size:13px;text-align:center;margin:16px 8px 0">Har bir tashrifingiz yozilganda bot sizga xabar yuboradi.</p>
+    <button class="homeadd hidden" data-homeadd><span class="ic">📲</span><div><span>Asosiy ekranga qo'shish</span><em>Telefon ekranida alohida belgi bo'ladi, bir bosishda ochiladi</em></div></button>
   </section>
 
   <!-- HISOBOT -->
@@ -286,8 +293,11 @@ const DEFAULT_API = "";  // kerak bo'lsa doimiy manzil: "https://xxx.ngrok-free.
 function pickApi() {
   const p = new URLSearchParams(location.search).get("api") || "";
   const okRemote = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(ngrok-free\.app|ngrok-free\.dev|ngrok\.app|ngrok\.dev|ngrok\.io)$/i;
-  if (okRemote.test(p)) return p;
+  if (okRemote.test(p)) { try { localStorage.setItem("gymApi", p); } catch (e) {} return p; }
   if (DEFAULT_API) return DEFAULT_API;
+  // asosiy ekrandagi yorliqdan ochilganda manzil kelmasligi mumkin: oxirgi ishlagan manzil
+  let saved = ""; try { saved = localStorage.getItem("gymApi") || ""; } catch (e) {}
+  if (okRemote.test(saved)) return saved;
   if (/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(location.origin)) return location.origin;  // sinov
   return "";
 }
@@ -1053,6 +1063,18 @@ $("#tabs").onclick = e => {
 };
 document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => OPEN[b.dataset.open]());
 
+/* ---------- asosiy ekranga qo'shish ---------- */
+function setupHomeScreen() {
+  const btns = document.querySelectorAll("[data-homeadd]");
+  if (!tg || typeof tg.addToHomeScreen !== "function" || !(tg.isVersionAtLeast && tg.isVersionAtLeast("8.0"))) return;
+  const show = on => btns.forEach(b => b.classList.toggle("hidden", !on));
+  btns.forEach(b => b.onclick = () => { try { tg.addToHomeScreen(); } catch (e) { toast("Bu telefonda qo'shib bo'lmadi", true); } });
+  try { tg.onEvent("homeScreenAdded", () => { show(false); toast("✅ Asosiy ekranga qo'shildi"); }); } catch (e) {}
+  if (typeof tg.checkHomeScreenStatus === "function") {
+    try { tg.checkHomeScreenStatus(st => show(st === "missed" || st === "unknown")); } catch (e) { show(true); }
+  } else show(true);
+}
+
 /* ---------- boshlash ---------- */
 function fatal(title, text) {
   $("#loading").classList.add("hidden");
@@ -1069,6 +1091,7 @@ function fatal(title, text) {
     return fatal("Ulanib bo'lmadi", "Bot ishlayotgan kompyuter o'chiq yoki internetga ulanmagan bo'lishi mumkin. Bir ozdan keyin qayta oching.");
   }
   $("#loading").classList.add("hidden");
+  setupHomeScreen();
   if (ME.role === "member") {
     document.body.classList.add("no-tabs");
     $("#s-me").classList.add("on");
